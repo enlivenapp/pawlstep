@@ -1,0 +1,168 @@
+# Pawlstep: minimal local-LLM tool harness. Edit this file. No code changes are needed.
+#
+# Defaults: mail, search, and file tools are off by default. Enable only what is
+# required for the prompt.
+
+[ollama]
+# "ollama"   -> native Ollama /api/chat.
+# "llamacpp" -> OpenAI-compatible /v1/chat/completions, used by llama-server.
+# For llamacpp the context is fixed when the server starts with -c. num_ctx
+# below only sets the compaction threshold for the prompt.
+backend = "ollama"
+
+# Server address. For llamacpp use the base URL without /v1. The harness adds it.
+host = "http://127.0.0.1:11434"
+
+# Model name. With llamacpp this is informational. The server loads the model.
+model = ""
+
+# Keep context small. Do not raise this blindly on a small GPU.
+num_ctx = 4096
+
+# Tokens reserved for the model's reply.
+num_predict = 512
+
+temperature = 0.2
+keep_alive = "30m"          # Ollama only. The prefix cache is reused between turns.
+
+# Thinking mode consumes context. Leave false on small cards.
+think = false
+
+timeout_seconds = 600
+
+# If tool JSON appears as plain text instead of a real tool call,
+# the harness can parse it. This does not enable any extra tool.
+text_tool_fallback = true
+
+
+[agent]
+# File tools are confined here. Paths outside this directory are rejected,
+# and hidden directories such as .config and .agent are not readable.
+workspace = "."
+
+# Allowed file system tools
+# none -> no file tools.
+# read -> read_file and grep.
+# all  -> read_file, grep, edit_file, and write_file.
+# Use "none" for mail-only cron jobs.
+file_tools = "none"
+
+# Hard cap on tool-call turns per prompt.
+max_steps = 8
+
+# Bad tool arguments are retried this many times, then the prompt stops.
+max_repairs = 2
+
+# Number of old user/assistant turns kept in the prompt.
+history_turns = 2
+
+# Larger tool output is truncated in the prompt and stashed under state_dir.
+max_tool_chars = 1400
+max_line_chars = 240
+grep_results = 12
+
+# Scratch files, backups, and the request log are stored here.
+state_dir = ".agent"
+log_file = ".agent/requests.log"
+
+
+[search]
+# Disabled until one endpoint is configured:
+#   ssh_host + server_path -> run an MCP search server over SSH stdio.
+#   command + args         -> run an MCP search server locally over stdio.
+#   http_url               -> JSON-RPC MCP endpoint over HTTP.
+# Leave all three blank to keep web_search out.
+ssh_host = ""
+server_path = ""
+command = ""
+args = []
+http_url = ""
+
+# With "auto", the search tool name comes from the MCP server's tools/list.
+tool_name = "auto"
+max_results = 3
+timeout_seconds = 30
+
+
+[mail]
+# false leaves out every mail tool and skips IMAP and SMTP.
+enabled = false
+
+# Controls all outgoing mail, whichever outgoing tool is called:
+#   prompt -> REPL prompts for y/N. With no terminal, a draft is created instead.
+#   send   -> mail is sent immediately. create_draft is not exposed.
+#   draft  -> no mail is sent. send_mail is not exposed.
+# A prompt containing "email me" still causes new mail to be sent, even in draft or prompt.
+send_policy = "draft"
+
+# false leaves out to/subject and blocks new mail. Replies still use reply_to_uid.
+# Enable only when new mail to a configured contact is required.
+allow_new_mail = false
+
+# With true, only messages with a question, request, or urgent problem are listed.
+# Newsletters, notices, automatic senders, statements, and thank-yous are ignored.
+# Replying to a hidden UID is rejected by the harness.
+actionable_only = true
+
+# read   -> mark the source message \Seen after a successful reply.
+# delete -> expunge the source message after a successful send.
+# A draft leaves the source in place and only marks it read.
+after_reply = "read"
+
+# imap -> APPEND the draft to the account's Drafts folder, visible in the client.
+# file -> write a local .eml file to draft_dir.
+# In imap mode, draft_dir is used only if the upload fails.
+draft_target = "imap"
+draft_dir = ".agent/drafts"
+
+# Bare hostname only. Do not include http:// or https://.
+# If mail ssh_host is set, this hostname is resolved from that SSH host.
+host = ""
+
+# IMAP/SMTP login and the From address on drafts and sends.
+user = ""
+
+# Credentials are kept out of this file. Choose one:
+#   password_env  -> NAME of an environment variable holding the password.
+#   password_file -> path to a one-line password file, ideally mode 600.
+password_env = ""
+password_file = ""
+
+# 993/465 with SSL on is the common setup.
+# For STARTTLS use 143/587, set the matching *_ssl = false, and
+# set the matching *_starttls = true.
+imap_port = 993
+smtp_port = 465
+imap_ssl = true
+smtp_ssl = true
+imap_starttls = false
+smtp_starttls = false
+
+# Leave blank if the mail server is reachable directly from this machine.
+# Otherwise the harness opens the local ports below and forwards them to the
+# remote host through this SSH host.
+ssh_host = ""
+local_imap_port = 10993
+local_smtp_port = 10465
+
+timeout = 30                # seconds per IMAP/SMTP connect.
+max_body_chars = 4000       # body limit returned to the model when reading mail.
+
+# Replies use only body and reply_to_uid. The harness fetches the UID with
+# BODY.PEEK, sets To from the original From header, sets Subject, quotes the
+# original, and sets In-Reply-To and References. Plain reads never set \Seen.
+reply_folder = "INBOX"
+quote_chars = 2000
+
+# Footers are appended by the tool. They are not part of the model's text.
+# Set either to "" to disable it. The "\n" is a real line break.
+draft_disclaimer = ""
+send_disclaimer = ""
+
+# An alert is sent here on hard failures even when send_policy is draft.
+# An empty value disables escalation. No address is hardcoded in the code.
+escalation_to = ""
+
+# New mail is addressed by alias, never by a model-supplied email address.
+# The model passes to = alias. For replies, no alias is needed.
+[mail.contacts]
